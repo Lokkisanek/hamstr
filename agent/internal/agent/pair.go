@@ -142,6 +142,7 @@ func Pair(ctx context.Context, opt PairOptions) (*Config, error) {
 		DeviceID:           pr.Device.ID,
 		DeviceName:         pr.Device.Name,
 		Hostname:           host,
+		Username:           currentUser(),
 		Token:              c.Token,
 		RepositoryPassword: c.RepositoryPassword,
 		RepositoryPath:     c.RepositoryPath,

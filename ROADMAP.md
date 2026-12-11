@@ -15,7 +15,8 @@ this is a community project built in spare time.
 ## v0.2 — Computers 💻
 - [x] Device pairing with a one-time code (QR code comes with the mobile apps)
 - [x] Desktop agent (command line) for Windows, macOS, Linux: back up chosen folders on a schedule
-- [ ] Agent runs in the background: launchd, systemd, Windows service; tray icon
+- [x] Agent runs in the background: launchd, systemd, Windows service
+- [ ] Tray icon and a small settings window for the agent
 - [ ] Scheduled repository verification
 
 ## v0.3 — Files 📁
