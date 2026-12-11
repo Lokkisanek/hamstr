@@ -85,6 +85,10 @@ cross-site form posts). Errors look like `{"error": {"code": "...", "message": "
 | `POST` | `/api/v1/devices/pairing-codes` | admin | Creates a one-time pairing code, valid for 10 minutes. |
 | `POST` | `/api/v1/devices/pair` | pairing code | Pairs a device; creates its encrypted repository and returns its credentials once. 10 wrong codes per IP per 15 min are allowed. |
 | `DELETE` | `/api/v1/devices/{id}` | admin | Revokes a device. Its backups stay on disk. |
+| `GET` | `/api/v1/devices/{id}/folders` | session | The folders the device backs up, each with its newest backup. |
+| `GET` | `/api/v1/devices/{id}/snapshots?folder=PATH` | session | Every kept backup of one folder, newest first. |
+| `GET` | `/api/v1/devices/{id}/snapshots/{snapshot}/entries?path=a/b` | session | What a folder inside a backup holds: folders first, then files. |
+| `GET` | `/api/v1/devices/{id}/snapshots/{snapshot}/file?path=a/b.jpg` | session | A file from a backup, with range requests. Images, video, audio, PDF and text are shown in the browser (text always as plain text); everything else, and any file with `&download=1`, downloads. |
 | WebDAV | `/dav/devices/{id}/` | device token | The device's own Kopia repository folder (Basic auth: device ID + token). See [ADR 3](../docs/adr/0003-one-repository-per-device-over-webdav.md). |
 
 ### First-run security

@@ -4,7 +4,7 @@ export type User = {
   id: number;
   username: string;
   display_name: string;
-  role: 'admin' | 'member';
+  role: "admin" | "member";
 };
 
 export type StorageInfo = {
@@ -31,7 +31,7 @@ export type ServerInfo = {
 export type Device = {
   id: string;
   name: string;
-  platform: 'windows' | 'macos' | 'linux' | 'ios' | 'android' | 'other';
+  platform: "windows" | "macos" | "linux" | "ios" | "android" | "other";
   hostname: string;
   created_at: string;
   last_seen_at: string | null;
@@ -40,6 +40,32 @@ export type Device = {
 export type PairingCode = {
   code: string;
   expires_at: string;
+};
+
+export type Snapshot = {
+  id: string;
+  time: string;
+  files: number;
+  bytes: number;
+  incomplete?: boolean;
+};
+
+/** A folder a device backs up, with its newest backup. */
+export type BackedUpFolder = {
+  path: string;
+  name: string;
+  host: string;
+  user: string;
+  latest: Snapshot;
+  snapshots: number;
+};
+
+export type Entry = {
+  name: string;
+  type: "folder" | "file" | "link";
+  size: number;
+  modified: string;
+  files?: number;
 };
 
 export class ApiError extends Error {
@@ -52,17 +78,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
-      credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      credentials: "same-origin",
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'network', "Can't reach the Hamstr server. Check that it is running.");
+    throw new ApiError(
+      0,
+      "network",
+      "Can't reach the Hamstr server. Check that it is running.",
+    );
   }
 
   if (res.status === 204) return undefined as T;
@@ -75,10 +109,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 
   if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    const err = (data as { error?: { code?: string; message?: string } } | null)
+      ?.error;
     throw new ApiError(
       res.status,
-      err?.code ?? 'http_error',
+      err?.code ?? "http_error",
       err?.message ?? `The server answered with HTTP ${res.status}.`,
     );
   }
@@ -86,24 +121,57 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  setupStatus: () => request<{ complete: boolean }>('GET', '/setup/status'),
-  verifyCode: (code: string) => request<void>('POST', '/setup/verify-code', { code }),
+  setupStatus: () => request<{ complete: boolean }>("GET", "/setup/status"),
+  verifyCode: (code: string) =>
+    request<void>("POST", "/setup/verify-code", { code }),
   checkStorage: (code: string, path: string) =>
-    request<StorageInfo>('POST', '/setup/check-storage', { code, path }),
+    request<StorageInfo>("POST", "/setup/check-storage", { code, path }),
   completeSetup: (input: {
     code: string;
     admin: { username: string; display_name: string; password: string };
     storage_path: string;
-  }) => request<SetupResult>('POST', '/setup', input),
+  }) => request<SetupResult>("POST", "/setup", input),
 
   login: (username: string, password: string) =>
-    request<{ user: User }>('POST', '/auth/login', { username, password }),
-  logout: () => request<void>('POST', '/auth/logout'),
-  me: () => request<{ user: User }>('GET', '/auth/me'),
+    request<{ user: User }>("POST", "/auth/login", { username, password }),
+  logout: () => request<void>("POST", "/auth/logout"),
+  me: () => request<{ user: User }>("GET", "/auth/me"),
 
-  server: () => request<ServerInfo>('GET', '/server'),
+  server: () => request<ServerInfo>("GET", "/server"),
 
-  devices: () => request<{ devices: Device[] }>('GET', '/devices'),
-  createPairingCode: () => request<PairingCode>('POST', '/devices/pairing-codes', {}),
-  removeDevice: (id: string) => request<void>('DELETE', `/devices/${encodeURIComponent(id)}`),
+  devices: () => request<{ devices: Device[] }>("GET", "/devices"),
+  createPairingCode: () =>
+    request<PairingCode>("POST", "/devices/pairing-codes", {}),
+  removeDevice: (id: string) =>
+    request<void>("DELETE", `/devices/${encodeURIComponent(id)}`),
+
+  folders: (device: string) =>
+    request<{ folders: BackedUpFolder[] }>(
+      "GET",
+      `/devices/${encodeURIComponent(device)}/folders`,
+    ),
+  snapshots: (device: string, folder: string) =>
+    request<{ snapshots: Snapshot[] }>(
+      "GET",
+      `/devices/${encodeURIComponent(device)}/snapshots?folder=${encodeURIComponent(folder)}`,
+    ),
+  entries: (device: string, snapshot: string, path: string) =>
+    request<{ path: string; entries: Entry[] }>(
+      "GET",
+      `${snapshotBase(device, snapshot)}/entries?path=${encodeURIComponent(path)}`,
+    ),
 };
+
+function snapshotBase(device: string, snapshot: string) {
+  return `/devices/${encodeURIComponent(device)}/snapshots/${encodeURIComponent(snapshot)}`;
+}
+
+/** URL of a file in a backup, for <img>, <video> or a download link. */
+export function fileUrl(
+  device: string,
+  snapshot: string,
+  path: string,
+  download = false,
+): string {
+  return `/api/v1${snapshotBase(device, snapshot)}/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
+}

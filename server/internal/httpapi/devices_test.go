@@ -192,54 +192,13 @@ func TestDeviceBackupOverWebDAV(t *testing.T) {
 	id := creds["username"].(string)
 
 	// --- agent side -------------------------------------------------------
-	st, err := webdav.New(ctx, &webdav.Options{
-		URL:      s.URL + creds["repository_path"].(string),
-		Username: id,
-		Password: creds["token"].(string),
-	}, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	agentCfg := filepath.Join(t.TempDir(), "agent", "repo.config")
-	password := creds["repository_password"].(string)
-	if err := repo.Connect(ctx, agentCfg, st, password, &repo.ConnectOptions{
-		ClientOptions: repo.ClientOptions{Hostname: "ada-mbp", Username: "ada"},
-	}); err != nil {
-		t.Fatalf("connect over webdav: %v", err)
-	}
-	r, err := repo.Open(ctx, agentCfg, password, &repo.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	src := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(src, "photos"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(src, "notes.txt"), []byte("hamsters hoard"), 0o600)
 	os.WriteFile(filepath.Join(src, "photos", "cheeks.jpg"), []byte("not really a jpeg"), 0o600)
-
-	si := snapshot.SourceInfo{Host: "ada-mbp", UserName: "ada", Path: src}
-	err = repo.WriteSession(ctx, r, repo.WriteSessionOptions{Purpose: "test"}, func(ctx context.Context, w repo.RepositoryWriter) error {
-		dir, err := localfs.Directory(src)
-		if err != nil {
-			return err
-		}
-		tree, err := policy.TreeForSource(ctx, w, si)
-		if err != nil {
-			return err
-		}
-		man, err := upload.NewUploader(w).Upload(ctx, dir, tree, si)
-		if err != nil {
-			return err
-		}
-		_, err = snapshot.SaveSnapshot(ctx, w, man)
-		return err
-	})
-	r.Close(ctx)
-	if err != nil {
-		t.Fatalf("backup: %v", err)
-	}
+	password := backUp(t, s, creds, src)
 
 	// The device shows as seen.
 	d, err := s.db.DeviceByID(ctx, id)
@@ -272,6 +231,7 @@ func TestDeviceBackupOverWebDAV(t *testing.T) {
 	}
 	defer sr.Close(ctx)
 
+	si := snapshot.SourceInfo{Host: "ada-mbp", UserName: "ada", Path: src}
 	mans, err := snapshot.ListSnapshots(ctx, sr, si)
 	if err != nil || len(mans) != 1 {
 		t.Fatalf("snapshots: %v %v", mans, err)
@@ -293,4 +253,53 @@ func TestDeviceBackupOverWebDAV(t *testing.T) {
 	if err != nil || string(got) != "not really a jpeg" {
 		t.Fatalf("restored file: %q %v", got, err)
 	}
+}
+
+// backUp backs src up the way the agent does: Kopia over the device's
+// WebDAV share. It returns the repository password.
+func backUp(t *testing.T, s *testServer, creds map[string]any, src string) string {
+	t.Helper()
+	ctx := context.Background()
+	id := creds["username"].(string)
+	st, err := webdav.New(ctx, &webdav.Options{
+		URL:      s.URL + creds["repository_path"].(string),
+		Username: id,
+		Password: creds["token"].(string),
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agentCfg := filepath.Join(t.TempDir(), "agent", "repo.config")
+	password := creds["repository_password"].(string)
+	if err := repo.Connect(ctx, agentCfg, st, password, &repo.ConnectOptions{
+		ClientOptions: repo.ClientOptions{Hostname: "ada-mbp", Username: "ada"},
+	}); err != nil {
+		t.Fatalf("connect over webdav: %v", err)
+	}
+	r, err := repo.Open(ctx, agentCfg, password, &repo.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	si := snapshot.SourceInfo{Host: "ada-mbp", UserName: "ada", Path: src}
+	err = repo.WriteSession(ctx, r, repo.WriteSessionOptions{Purpose: "test"}, func(ctx context.Context, w repo.RepositoryWriter) error {
+		dir, err := localfs.Directory(src)
+		if err != nil {
+			return err
+		}
+		tree, err := policy.TreeForSource(ctx, w, si)
+		if err != nil {
+			return err
+		}
+		man, err := upload.NewUploader(w).Upload(ctx, dir, tree, si)
+		if err != nil {
+			return err
+		}
+		_, err = snapshot.SaveSnapshot(ctx, w, man)
+		return err
+	})
+	r.Close(ctx)
+	if err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	return password
 }

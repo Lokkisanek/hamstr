@@ -12,6 +12,7 @@ import (
 
 	"github.com/Lokkisanek/hamstr/server/internal/clientip"
 	"github.com/Lokkisanek/hamstr/server/internal/database"
+	"github.com/Lokkisanek/hamstr/server/internal/library"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
 
@@ -26,6 +27,8 @@ type Deps struct {
 	// ClientIPs finds the real client address behind proxies. Optional;
 	// defaults to trusting proxies on private networks.
 	ClientIPs *clientip.Resolver
+	// Library reads devices' backups for browsing.
+	Library *library.Library
 }
 
 type api struct {
@@ -65,6 +68,12 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/devices/pairing-codes", a.requireAdmin(a.createPairingCode))
 	mux.HandleFunc("POST /api/v1/devices/pair", a.pair)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.requireAdmin(a.removeDevice))
+
+	// Browsing backups.
+	mux.HandleFunc("GET /api/v1/devices/{id}/folders", a.requireUser(a.listBackedUpFolders))
+	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots", a.requireUser(a.listSnapshots))
+	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots/{snapshot}/entries", a.requireUser(a.listEntries))
+	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots/{snapshot}/file", a.requireUser(a.downloadFile))
 
 	// Each device's backup repository, served over WebDAV (see ADR 0003).
 	mux.HandleFunc("/dav/devices/{id}/", a.deviceDAV)

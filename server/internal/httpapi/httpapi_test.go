@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Lokkisanek/hamstr/server/internal/database"
+	"github.com/Lokkisanek/hamstr/server/internal/library"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
 
@@ -36,7 +37,16 @@ func newTestServer(t *testing.T) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lib := library.New(t.TempDir(), func(ctx context.Context) (string, string, error) {
+		root, err := db.Setting(ctx, database.SettingStoragePath)
+		if err != nil {
+			return "", "", err
+		}
+		key, err := db.Setting(ctx, database.SettingRepositoryPassword)
+		return root, key, err
+	})
 	srv := httptest.NewServer(NewHandler(Deps{
+		Library:    lib,
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:         db,
 		Setup:      guard,
@@ -45,7 +55,7 @@ func newTestServer(t *testing.T) *testServer {
 			_, _ = w.Write([]byte("web ui"))
 		}),
 	}))
-	t.Cleanup(func() { srv.Close(); db.Close() })
+	t.Cleanup(func() { srv.Close(); lib.Close(); db.Close() })
 
 	jar, _ := cookiejar.New(nil)
 	return &testServer{Server: srv, db: db, guard: guard, client: &http.Client{Jar: jar}, t: t}

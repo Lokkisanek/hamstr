@@ -21,11 +21,13 @@ this is a community project built in spare time.
 
 ## v0.3 — Files 📁
 Everything Hamstr has backed up, browsable like a cloud drive.
-- [ ] Browse every device's folders in the web UI
-- [ ] Previews: images, PDF, text, audio and video
-- [ ] Download a file, or a folder as a zip; restore to the original device
+- [x] Browse every device's folders in the web UI
+- [x] Previews: images, PDF, text, audio and video
+- [x] Download a file
+- [ ] Download a folder as a zip; restore to the original device
 - [ ] Search by name across all devices
-- [ ] Version history: see and get back any earlier version of a file
+- [x] Browse any earlier backup of a folder
+- [ ] Version history of a single file
 
 ## v0.4 — Photos 📸
 - [ ] Photo and video timeline from all devices, by date taken

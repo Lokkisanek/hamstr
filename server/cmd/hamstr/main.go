@@ -22,6 +22,7 @@ import (
 	"github.com/Lokkisanek/hamstr/server/internal/config"
 	"github.com/Lokkisanek/hamstr/server/internal/database"
 	"github.com/Lokkisanek/hamstr/server/internal/httpapi"
+	"github.com/Lokkisanek/hamstr/server/internal/library"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 	"github.com/Lokkisanek/hamstr/server/internal/version"
 	"github.com/Lokkisanek/hamstr/server/internal/webui"
@@ -87,6 +88,19 @@ func serve() error {
 		logger.Warn("could not clean up expired sessions", "err", err)
 	}
 
+	lib := library.New(cfg.DataDir, func(ctx context.Context) (string, string, error) {
+		root, err := db.Setting(ctx, database.SettingStoragePath)
+		if err != nil {
+			return "", "", fmt.Errorf("read storage path: %w", err)
+		}
+		key, err := db.Setting(ctx, database.SettingRepositoryPassword)
+		if err != nil {
+			return "", "", fmt.Errorf("read recovery key: %w", err)
+		}
+		return root, key, nil
+	})
+	defer lib.Close()
+
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: httpapi.NewHandler(httpapi.Deps{
@@ -96,6 +110,7 @@ func serve() error {
 			InstanceID: instanceID,
 			Web:        webui.Handler(),
 			ClientIPs:  cfg.ClientIPs,
+			Library:    lib,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
