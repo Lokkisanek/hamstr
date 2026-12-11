@@ -1,7 +1,7 @@
 # Architecture
 
-> Status: proposal. Decisions marked **(ADR pending)** will get their own record in
-> `docs/adr/` before implementation starts.
+> Status: proposal. Accepted decisions are recorded in [`docs/adr/`](adr/README.md);
+> those still marked **(ADR pending)** will get a record before implementation starts.
 
 ## Overview
 
@@ -31,7 +31,7 @@
 ### Server — `server/` (Go)
 
 The heart of Hamstr. A single static binary, shipped as one multi-arch Docker image
-(`linux/amd64`, `linux/arm64`).
+(`linux/amd64`, `linux/arm64`) at `ghcr.io/lokkisanek/hamstr`. Default port **4267**.
 
 - **API:** REST described with OpenAPI (clients are generated from it), plus a WebSocket
   event stream for live progress.
@@ -39,11 +39,12 @@ The heart of Hamstr. A single static binary, shipped as one multi-arch Docker im
   short-lived QR code, one revocable credential per device.
 - **Scheduler & jobs:** backup, verify, prune, restore and index jobs with retries and
   history.
-- **Backup engine:** **Kopia** used as a Go library **(ADR pending; alternative: restic)**.
+- **Backup engine:** **Kopia** used as a Go library ([ADR 1](adr/0001-backup-engine-kopia.md)).
   Gives us deduplication, compression, client-side encryption, snapshots and many storage
   backends.
 - **Metadata DB:** SQLite by default (zero setup, fine for a household); PostgreSQL optional
-  for large libraries. Vector search for AI via `sqlite-vec` / `pgvector`. **(ADR pending)**
+  for large libraries ([ADR 2](adr/0002-metadata-database-sqlite.md)). Vector search for AI
+  **(ADR pending, v0.6)**.
 - **Uploads from phones:** resumable uploads using the [tus](https://tus.io) protocol, so a
   dropped Wi-Fi connection never restarts a 2 GB video.
 - **Web UI:** built static files served by the server itself.
