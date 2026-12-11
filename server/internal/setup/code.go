@@ -7,15 +7,11 @@
 package setup
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
-	"math/big"
-	"strings"
 	"sync"
-)
 
-// Unambiguous characters: no 0/O, 1/I/L.
-const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+	"github.com/Lokkisanek/hamstr/server/internal/auth"
+)
 
 // MaxFailedAttempts locks the wizard until the server restarts.
 const MaxFailedAttempts = 20
@@ -23,22 +19,23 @@ const MaxFailedAttempts = 20
 // Guard holds the current setup code and counts failed attempts.
 type Guard struct {
 	mu       sync.Mutex
-	code     string
+	display  string // "ABCD-2345"
+	code     string // "ABCD2345"
 	failures int
 }
 
 // NewGuard creates a guard with a fresh random code.
 func NewGuard() (*Guard, error) {
-	code, err := newCode(8)
+	code, err := auth.NewShortCode()
 	if err != nil {
 		return nil, err
 	}
-	return &Guard{code: code}, nil
+	return &Guard{display: code, code: auth.NormalizeShortCode(code)}, nil
 }
 
 // Code returns the code formatted for display, e.g. "ABCD-2345".
 func (g *Guard) Code() string {
-	return g.code[:4] + "-" + g.code[4:]
+	return g.display
 }
 
 // Check compares an entered code (case, spaces and dashes ignored).
@@ -50,8 +47,7 @@ func (g *Guard) Check(input string) bool {
 	if g.failures >= MaxFailedAttempts {
 		return false
 	}
-	normalized := strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(input))
-	if subtle.ConstantTimeCompare([]byte(normalized), []byte(g.code)) == 1 {
+	if subtle.ConstantTimeCompare([]byte(auth.NormalizeShortCode(input)), []byte(g.code)) == 1 {
 		return true
 	}
 	g.failures++
@@ -63,17 +59,4 @@ func (g *Guard) Locked() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.failures >= MaxFailedAttempts
-}
-
-func newCode(n int) (string, error) {
-	var b strings.Builder
-	max := big.NewInt(int64(len(alphabet)))
-	for range n {
-		i, err := rand.Int(rand.Reader, max)
-		if err != nil {
-			return "", err
-		}
-		b.WriteByte(alphabet[i.Int64()])
-	}
-	return b.String(), nil
 }

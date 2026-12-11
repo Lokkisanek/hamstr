@@ -26,12 +26,19 @@ type Deps struct {
 
 type api struct {
 	Deps
-	logins *loginLimiter
+	logins   *loginLimiter
+	pairings *loginLimiter
+	dav      *davState
 }
 
 // NewHandler returns the root HTTP handler with all routes registered.
 func NewHandler(d Deps) http.Handler {
-	a := &api{Deps: d, logins: newLoginLimiter(10, 15*time.Minute)}
+	a := &api{
+		Deps:     d,
+		logins:   newLoginLimiter(10, 15*time.Minute),
+		pairings: newLoginLimiter(10, 15*time.Minute),
+		dav:      newDAVState(),
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api/v1/health", a.health)
@@ -46,6 +53,14 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/auth/me", a.requireUser(a.me))
 
 	mux.HandleFunc("GET /api/v1/server", a.requireUser(a.serverInfo))
+
+	mux.HandleFunc("GET /api/v1/devices", a.requireUser(a.listDevices))
+	mux.HandleFunc("POST /api/v1/devices/pairing-codes", a.requireAdmin(a.createPairingCode))
+	mux.HandleFunc("POST /api/v1/devices/pair", a.pair)
+	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.requireAdmin(a.removeDevice))
+
+	// Each device's backup repository, served over WebDAV (see ADR 0003).
+	mux.HandleFunc("/dav/devices/{id}/", a.deviceDAV)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "This API endpoint does not exist.")

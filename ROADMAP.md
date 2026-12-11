@@ -13,7 +13,7 @@ this is a community project built in spare time.
 - [x] Sign-in with sessions and a first dashboard
 
 ## v0.2 — Computers 💻
-- [ ] Device pairing with QR code / one-time code
+- [x] Device pairing with a one-time code (QR code comes with the mobile apps)
 - [ ] Desktop agent for Windows, macOS, Linux: back up chosen folders on a schedule
 - [ ] Web UI: device dashboard, snapshot browser, restore a file or folder
 - [ ] Scheduled repository verification

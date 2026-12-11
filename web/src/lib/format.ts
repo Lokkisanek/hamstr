@@ -27,3 +27,31 @@ export function squirclePath(cx: number, cy: number, w: number, h: number, n = 4
   }
   return `M${pts.join('L')}Z`;
 }
+
+const platformNames: Record<string, string> = {
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+  ios: 'iPhone or iPad',
+  android: 'Android',
+  other: 'Other',
+};
+
+export function platformName(p: string): string {
+  return platformNames[p] ?? p;
+}
+
+/** "just now", "5 minutes ago", "3 hours ago", "2 days ago", or a date. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const seconds = Math.round((now - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (seconds < 3600) return rtf.format(-Math.round(seconds / 60), 'minute');
+  if (seconds < 86400) return rtf.format(-Math.round(seconds / 3600), 'hour');
+  if (seconds < 86400 * 14) return rtf.format(-Math.round(seconds / 86400), 'day');
+  return formatDate(iso);
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+}

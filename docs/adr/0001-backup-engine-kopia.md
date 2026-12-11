@@ -1,6 +1,6 @@
 # 1. Use Kopia as the backup engine
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR 3](0003-one-repository-per-device-over-webdav.md) (devices reach repositories over WebDAV, not Kopia's repository server)
 - **Date:** 2026-12-11
 
 ## Context
