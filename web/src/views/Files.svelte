@@ -1,8 +1,19 @@
 <script lang="ts">
   import FileIcon from '../components/FileIcon.svelte';
   import Preview from '../components/Preview.svelte';
-  import { api, ApiError, fileUrl, type BackedUpFolder, type Device, type Entry, type Snapshot } from '../lib/api';
-  import { fileKind, joinPath } from '../lib/files';
+  import {
+    api,
+    ApiError,
+    fileUrl,
+    search,
+    zipUrl,
+    type BackedUpFolder,
+    type Device,
+    type Entry,
+    type SearchHit,
+    type Snapshot,
+  } from '../lib/api';
+  import { fileKind, joinPath, type PreviewItem } from '../lib/files';
   import { count, formatBytes, platformName, timeAgo } from '../lib/format';
   import { filesHref } from '../lib/route.svelte';
 
@@ -12,6 +23,7 @@
   const folderPath = $derived(params.get('folder') ?? '');
   const snapParam = $derived(params.get('snap') ?? '');
   const path = $derived((params.get('path') ?? '').replace(/^\/+|\/+$/g, ''));
+  const q = $derived((params.get('q') ?? '').trim());
 
   // Thumbnails load the full image, so skip very large ones.
   const thumbLimit = 15_000_000;
@@ -22,11 +34,27 @@
   let entries = $state<Entry[] | null>(null);
   let error = $state('');
   let previewing = $state<number | null>(null);
+  let query = $state('');
+  let results = $state<{ hits: SearchHit[]; more: boolean } | null>(null);
 
   const device = $derived(devices?.find((d) => d.id === deviceId));
   const folder = $derived(folders?.find((f) => f.path === folderPath));
   const snap = $derived(snapParam || snapshots?.[0]?.id || '');
-  const files = $derived(entries?.filter((e) => e.type === 'file') ?? []);
+  const folderFiles = $derived(entries?.filter((e) => e.type === 'file') ?? []);
+  const fileHits = $derived(results?.hits.filter((h) => h.type === 'file') ?? []);
+  // What the preview steps through: the files of this folder, or of the search.
+  const previewItems = $derived<PreviewItem[]>(
+    q
+      ? fileHits.map((h) => ({ ...h, snapshot: h.snapshot, where: hitPlace(h) }))
+      : folderFiles.map((e) => ({
+          device: deviceId,
+          snapshot: snap,
+          path: joinPath(path, e.name),
+          name: e.name,
+          size: e.size,
+          modified: e.modified,
+        })),
+  );
   const crumbs = $derived(
     path ? path.split('/').map((name, i, all) => ({ name, path: all.slice(0, i + 1).join('/') })) : [],
   );
@@ -66,10 +94,24 @@
   });
 
   $effect(() => {
+    query = q;
+  });
+
+  $effect(() => {
+    results = null;
+    previewing = null;
+    if (!q) return;
+    const asked = q;
+    search(asked)
+      .then((r) => asked === q && (results = { hits: r.results, more: r.more }))
+      .catch((e) => fail(e, 'search results'));
+  });
+
+  $effect(() => {
     entries = null;
     previewing = null;
     error = '';
-    if (!deviceId || !snap) return;
+    if (q || !deviceId || !snap) return;
     const key = `${deviceId}/${snap}/${path}`;
     api
       .entries(deviceId, snap, path)
@@ -86,6 +128,18 @@
     location.hash = here({ snap: id === snapshots?.[0]?.id ? undefined : id });
   }
 
+  function submitSearch(e: SubmitEvent) {
+    e.preventDefault();
+    const text = query.trim();
+    location.hash = text ? filesHref({ q: text }) : filesHref();
+  }
+
+  /** "MacBook / Documents / Taxes" for a search hit. */
+  function hitPlace(h: SearchHit) {
+    const parent = h.path.includes('/') ? h.path.slice(0, h.path.lastIndexOf('/')) : '';
+    return [h.device_name, h.folder_name, ...(parent ? parent.split('/') : [])].join(' / ');
+  }
+
   function versionLabel(s: Snapshot, i: number) {
     const when = new Date(s.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
     return i === 0 ? `${when} (latest)` : when;
@@ -93,31 +147,78 @@
 </script>
 
 <main>
-  {#if deviceId}
-  <nav class="crumbs" aria-label="Location">
-    <a href={filesHref()}>All devices</a>
-    {#if deviceId}
+  <div class="top">
+    <form class="search" role="search" onsubmit={submitSearch}>
+      <label class="visually-hidden" for="search">Search file and folder names</label>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+      <input id="search" class="input sq" type="search" placeholder="Search all devices" bind:value={query} autocomplete="off" />
+    </form>
+    {#if deviceId && !q}
+    <nav class="crumbs" aria-label="Location">
+      <a href={filesHref()}>All devices</a>
       <span aria-hidden="true">/</span>
       <a href={filesHref({ device: deviceId })} aria-current={!folderPath ? 'page' : undefined}>
         {device?.name ?? 'Device'}
       </a>
-    {/if}
-    {#if folderPath}
-      <span aria-hidden="true">/</span>
-      <a href={here({ path: undefined })} aria-current={!path ? 'page' : undefined}>
-        {folder?.name ?? folderPath}
-      </a>
-      {#each crumbs as c, i (c.path)}
+      {#if folderPath}
         <span aria-hidden="true">/</span>
-        <a href={here({ path: c.path })} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.name}</a>
-      {/each}
+        <a href={here({ path: undefined })} aria-current={!path ? 'page' : undefined}>
+          {folder?.name ?? folderPath}
+        </a>
+        {#each crumbs as c, i (c.path)}
+          <span aria-hidden="true">/</span>
+          <a href={here({ path: c.path })} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.name}</a>
+        {/each}
+      {/if}
+    </nav>
     {/if}
-  </nav>
-  {/if}
+  </div>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  {#if !deviceId}
+  {#if q}
+    <h1>Results for “{q}”</h1>
+    {#if results && results.hits.length === 0}
+      <p class="muted">
+        No file or folder names match. Search covers the newest backup of every folder; new backups
+        show up a few minutes after they finish.
+      </p>
+    {:else if results}
+      <ul class="list" aria-label="Search results">
+        {#each results.hits as h (h.device + h.folder + h.path)}
+          {@const kind = h.type === 'file' ? fileKind(h.name) : 'folder'}
+          <li>
+            {#if h.type === 'folder'}
+              <a class="row" href={filesHref({ device: h.device, folder: h.folder, path: h.path })}>
+                <span class="thumb sq folder"><FileIcon kind="folder" /></span>
+                <span class="name-wrap"><span class="name">{h.name}</span><span class="place">{hitPlace(h)}</span></span>
+                <span class="size muted"></span>
+                <span class="size"></span>
+              </a>
+            {:else}
+              <button class="row" onclick={() => (previewing = fileHits.indexOf(h))}>
+                <span class="thumb sq">
+                  {#if kind === 'image' && h.size < thumbLimit}
+                    <img src={fileUrl(h.device, h.snapshot, h.path)} alt="" loading="lazy" decoding="async" />
+                  {:else}
+                    <FileIcon {kind} />
+                  {/if}
+                </span>
+                <span class="name-wrap"><span class="name">{h.name}</span><span class="place">{hitPlace(h)}</span></span>
+                <span class="size muted">{new Date(h.modified).toLocaleDateString()}</span>
+                <span class="size">{formatBytes(h.size)}</span>
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if results.more}
+        <p class="muted">Showing the first {results.hits.length} matches. Add another word to narrow it down.</p>
+      {/if}
+    {:else if !error}
+      <p class="muted" aria-busy="true">Searching…</p>
+    {/if}
+  {:else if !deviceId}
     <h1>Files</h1>
     {#if devices && devices.length === 0}
       <p class="muted">
@@ -165,14 +266,24 @@
     <div class="bar">
       <h1>{crumbs.at(-1)?.name ?? folder?.name ?? ''}</h1>
       {#if snapshots && snapshots.length > 0}
-        <label class="version">
-          <span>Version</span>
-          <select class="input sq" value={snap} onchange={chooseVersion}>
-            {#each snapshots as s, i (s.id)}
-              <option value={s.id}>{versionLabel(s, i)}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="tools">
+          <a
+            class="btn btn-quiet sq"
+            href={zipUrl(deviceId, snap, path, crumbs.at(-1)?.name ?? folder?.name ?? 'backup')}
+            download
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            Download as zip
+          </a>
+          <label class="version">
+            <span>Version</span>
+            <select class="input sq" value={snap} onchange={chooseVersion}>
+              {#each snapshots as s, i (s.id)}
+                <option value={s.id}>{versionLabel(s, i)}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
       {/if}
     </div>
     {#if snapshots && snapshots.length === 0}
@@ -192,7 +303,7 @@
                 <span class="size">{formatBytes(e.size)}</span>
               </a>
             {:else if e.type === 'file'}
-              <button class="row" onclick={() => (previewing = files.indexOf(e))}>
+              <button class="row" onclick={() => (previewing = folderFiles.indexOf(e))}>
                 <span class="thumb sq">
                   {#if kind === 'image' && e.size < thumbLimit}
                     <img src={fileUrl(deviceId, snap, joinPath(path, e.name))} alt="" loading="lazy" decoding="async" />
@@ -221,12 +332,9 @@
   {/if}
 </main>
 
-{#if previewing !== null && files[previewing]}
+{#if previewing !== null && previewItems[previewing]}
   <Preview
-    device={deviceId}
-    snapshot={snap}
-    dir={path}
-    {files}
+    files={previewItems}
     index={previewing}
     onIndex={(i) => (previewing = i)}
     onClose={() => (previewing = null)}
@@ -250,6 +358,37 @@
 
   .muted {
     color: var(--dust);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 2.75rem;
+  }
+
+  .search {
+    position: relative;
+    order: 2;
+    flex: 0 1 22rem;
+    margin-left: auto;
+  }
+
+  .search svg {
+    position: absolute;
+    left: var(--space-3);
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--dust);
+    pointer-events: none;
+  }
+
+  .search .input {
+    min-height: 2.75rem;
+    padding-left: 2.6rem;
+    font-size: var(--step-0);
   }
 
   .crumbs {
@@ -336,6 +475,19 @@
     gap: var(--space-4);
   }
 
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .tools .btn {
+    --r: 14px;
+    min-height: 2.75rem;
+    padding: 0 var(--space-4);
+  }
+
   .version {
     display: grid;
     gap: var(--space-1);
@@ -414,6 +566,19 @@
 
   .name {
     font-weight: 550;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name-wrap {
+    display: grid;
+    min-width: 0;
+  }
+
+  .place {
+    color: var(--dust);
+    font-size: 0.85rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

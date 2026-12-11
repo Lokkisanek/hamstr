@@ -69,11 +69,13 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/devices/pair", a.pair)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.requireAdmin(a.removeDevice))
 
-	// Browsing backups.
+	// Browsing and searching backups.
+	mux.HandleFunc("GET /api/v1/search", a.requireUser(a.searchFiles))
 	mux.HandleFunc("GET /api/v1/devices/{id}/folders", a.requireUser(a.listBackedUpFolders))
 	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots", a.requireUser(a.listSnapshots))
 	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots/{snapshot}/entries", a.requireUser(a.listEntries))
 	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots/{snapshot}/file", a.requireUser(a.downloadFile))
+	mux.HandleFunc("GET /api/v1/devices/{id}/snapshots/{snapshot}/zip", a.requireUser(a.downloadZip))
 
 	// Each device's backup repository, served over WebDAV (see ADR 0003).
 	mux.HandleFunc("/dav/devices/{id}/", a.deviceDAV)

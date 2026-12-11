@@ -24,8 +24,9 @@ Everything Hamstr has backed up, browsable like a cloud drive.
 - [x] Browse every device's folders in the web UI
 - [x] Previews: images, PDF, text, audio and video
 - [x] Download a file
-- [ ] Download a folder as a zip; restore to the original device
-- [ ] Search by name across all devices
+- [x] Download a folder as a zip
+- [ ] Restore to the original device
+- [x] Search by name across all devices
 - [x] Browse any earlier backup of a folder
 - [ ] Version history of a single file
 
