@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Lokkisanek/hamstr/server/internal/database"
+	"github.com/Lokkisanek/hamstr/server/internal/indexer"
 	"github.com/Lokkisanek/hamstr/server/internal/library"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
@@ -22,6 +23,7 @@ import (
 type testServer struct {
 	*httptest.Server
 	db     *database.DB
+	idx    *indexer.Indexer
 	guard  *setup.Guard
 	client *http.Client
 	t      *testing.T
@@ -58,7 +60,8 @@ func newTestServer(t *testing.T) *testServer {
 	t.Cleanup(func() { srv.Close(); lib.Close(); db.Close() })
 
 	jar, _ := cookiejar.New(nil)
-	return &testServer{Server: srv, db: db, guard: guard, client: &http.Client{Jar: jar}, t: t}
+	idx := &indexer.Indexer{DB: db, Library: lib, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	return &testServer{Server: srv, db: db, idx: idx, guard: guard, client: &http.Client{Jar: jar}, t: t}
 }
 
 // do sends a request; body (if not nil) is encoded as JSON.

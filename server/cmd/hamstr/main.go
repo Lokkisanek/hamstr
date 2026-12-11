@@ -22,6 +22,7 @@ import (
 	"github.com/Lokkisanek/hamstr/server/internal/config"
 	"github.com/Lokkisanek/hamstr/server/internal/database"
 	"github.com/Lokkisanek/hamstr/server/internal/httpapi"
+	"github.com/Lokkisanek/hamstr/server/internal/indexer"
 	"github.com/Lokkisanek/hamstr/server/internal/library"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 	"github.com/Lokkisanek/hamstr/server/internal/version"
@@ -100,6 +101,11 @@ func serve() error {
 		return root, key, nil
 	})
 	defer lib.Close()
+
+	idx := &indexer.Indexer{DB: db, Library: lib, Logger: logger, Every: 2 * time.Minute}
+	idxDone := make(chan struct{})
+	go func() { idx.Run(ctx); close(idxDone) }()
+	defer func() { <-idxDone }() // before lib.Close
 
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,

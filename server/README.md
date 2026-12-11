@@ -89,6 +89,8 @@ cross-site form posts). Errors look like `{"error": {"code": "...", "message": "
 | `GET` | `/api/v1/devices/{id}/snapshots?folder=PATH` | session | Every kept backup of one folder, newest first. |
 | `GET` | `/api/v1/devices/{id}/snapshots/{snapshot}/entries?path=a/b` | session | What a folder inside a backup holds: folders first, then files. |
 | `GET` | `/api/v1/devices/{id}/snapshots/{snapshot}/file?path=a/b.jpg` | session | A file from a backup, with range requests. Images, video, audio, PDF and text are shown in the browser (text always as plain text); everything else, and any file with `&download=1`, downloads. |
+| `GET` | `/api/v1/devices/{id}/snapshots/{snapshot}/zip?path=a&name=Photos` | session | A folder from a backup as a zip, built while it downloads (photos and other compressed files are stored, not recompressed). |
+| `GET` | `/api/v1/search?q=words` | session | Files and folders whose name contains every word, ignoring case and accents, in the newest backup of every folder. At most 200 results, with `"more": true` if there are more. The index updates every 2 minutes.
 | WebDAV | `/dav/devices/{id}/` | device token | The device's own Kopia repository folder (Basic auth: device ID + token). See [ADR 3](../docs/adr/0003-one-repository-per-device-over-webdav.md). |
 
 ### First-run security

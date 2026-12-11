@@ -68,6 +68,19 @@ export type Entry = {
   files?: number;
 };
 
+export type SearchHit = {
+  device: string;
+  device_name: string;
+  folder: string;
+  folder_name: string;
+  snapshot: string;
+  path: string;
+  name: string;
+  type: 'folder' | 'file';
+  size: number;
+  modified: string;
+};
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -162,6 +175,9 @@ export const api = {
     ),
 };
 
+export const search = (q: string) =>
+  request<{ results: SearchHit[]; more: boolean }>('GET', `/search?q=${encodeURIComponent(q)}`);
+
 function snapshotBase(device: string, snapshot: string) {
   return `/devices/${encodeURIComponent(device)}/snapshots/${encodeURIComponent(snapshot)}`;
 }
@@ -174,4 +190,9 @@ export function fileUrl(
   download = false,
 ): string {
   return `/api/v1${snapshotBase(device, snapshot)}/file?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
+}
+
+/** URL that downloads a folder from a backup as a zip. */
+export function zipUrl(device: string, snapshot: string, path: string, name: string): string {
+  return `/api/v1${snapshotBase(device, snapshot)}/zip?path=${encodeURIComponent(path)}&name=${encodeURIComponent(name)}`;
 }

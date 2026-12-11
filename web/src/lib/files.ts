@@ -64,3 +64,14 @@ export function fileKind(name: string): FileKind {
 export function joinPath(dir: string, name: string): string {
   return dir ? `${dir}/${name}` : name;
 }
+
+/** A file to preview; `where` says where it is, for search results. */
+export type PreviewItem = {
+  device: string;
+  snapshot: string;
+  path: string;
+  name: string;
+  size: number;
+  modified: string;
+  where?: string;
+};

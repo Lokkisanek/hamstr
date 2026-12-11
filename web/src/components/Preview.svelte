@@ -1,22 +1,16 @@
 <script lang="ts">
-  import { fileUrl, type Entry } from '../lib/api';
-  import { fileKind, joinPath } from '../lib/files';
+  import { fileUrl } from '../lib/api';
+  import { fileKind, type PreviewItem } from '../lib/files';
   import { formatBytes } from '../lib/format';
   import FileIcon from './FileIcon.svelte';
 
   let {
-    device,
-    snapshot,
-    dir,
     files,
     index,
     onIndex,
     onClose,
   }: {
-    device: string;
-    snapshot: string;
-    dir: string;
-    files: Entry[];
+    files: PreviewItem[];
     index: number;
     onIndex: (i: number) => void;
     onClose: () => void;
@@ -28,8 +22,7 @@
   let dialog: HTMLDialogElement;
   const file = $derived(files[index]);
   const kind = $derived(fileKind(file.name));
-  const path = $derived(joinPath(dir, file.name));
-  const src = $derived(fileUrl(device, snapshot, path));
+  const src = $derived(fileUrl(file.device, file.snapshot, file.path));
 
   let text = $state<string | null>(null);
   let textError = $state('');
@@ -62,6 +55,7 @@
   <header>
     <div class="title">
       <h2 id="preview-title">{file.name}</h2>
+      {#if file.where}<p>{file.where}</p>{/if}
       <p>{formatBytes(file.size)}, changed {new Date(file.modified).toLocaleString()}</p>
     </div>
     <div class="actions">
@@ -72,7 +66,7 @@
       <button class="btn btn-quiet sq" disabled={index === files.length - 1} onclick={() => onIndex(index + 1)} aria-label="Next file">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
       </button>
-      <a class="btn btn-primary sq" href={fileUrl(device, snapshot, path, true)} download>Download</a>
+      <a class="btn btn-primary sq" href={fileUrl(file.device, file.snapshot, file.path, true)} download>Download</a>
       <button class="btn btn-quiet sq" onclick={() => dialog.close()} aria-label="Close preview">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
