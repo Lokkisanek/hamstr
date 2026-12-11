@@ -1,0 +1,36 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Go
+/bin/
+*.exe
+*.test
+*.out
+vendor/
+
+# Node / web
+node_modules/
+.svelte-kit/
+build/
+dist/
+
+# Flutter
+.dart_tool/
+.flutter-plugins*
+mobile/build/
+
+# Python (HA integration, plugins)
+__pycache__/
+*.pyc
+.venv/
+
+# Local dev data — never commit backups or secrets
+/data/
+.env
+*.local
