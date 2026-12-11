@@ -95,6 +95,7 @@ func serve() error {
 			Setup:      guard,
 			InstanceID: instanceID,
 			Web:        webui.Handler(),
+			ClientIPs:  cfg.ClientIPs,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -106,6 +107,7 @@ func serve() error {
 			"listen", cfg.ListenAddr,
 			"data_dir", cfg.DataDir,
 			"instance_id", instanceID,
+			"trusted_proxies", cfg.TrustedProxies,
 		)
 		errCh <- srv.ListenAndServe()
 	}()

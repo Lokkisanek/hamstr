@@ -45,14 +45,23 @@ See the [roadmap](ROADMAP.md) for what comes when.
 
 ## Try the development build
 
+On any machine with Docker (a Linux server, a NAS, a Proxmox container or VM, your laptop):
+
 ```bash
-docker compose -f deploy/docker/compose.yaml up -d --build
+curl -fsSLO https://raw.githubusercontent.com/Lokkisanek/hamstr/main/deploy/docker/compose.yaml
+docker compose up -d
 docker logs hamstr        # shows the one-time setup code
 ```
 
-Open http://localhost:4267 and follow the setup wizard. Right now you can create your account,
-choose where backups are stored and save your recovery kit; backing up devices comes next —
-see the [roadmap](ROADMAP.md).
+Using Portainer? **Stacks → Add stack → Web editor**, paste
+[`compose.yaml`](deploy/docker/compose.yaml) and deploy.
+
+Open `http://<your-server>:4267` and follow the setup wizard. Then pair a computer under
+**Devices** and back it up with the [Hamstr Agent](agent/README.md). Browsing and restoring
+files in the web UI comes next; see the [roadmap](ROADMAP.md).
+
+Behind Cloudflare, a tunnel or a reverse proxy? See
+[running behind a proxy](server/README.md#behind-a-reverse-proxy-or-tunnel).
 
 ## Repository layout
 

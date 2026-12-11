@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -73,14 +72,17 @@ func (a *api) startSession(w http.ResponseWriter, r *http.Request, userID int64)
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
-		Secure:   isHTTPS(r),
+		Secure:   a.isHTTPS(r),
 		SameSite: http.SameSiteStrictMode,
 	})
 	return nil
 }
 
-func isHTTPS(r *http.Request) bool {
-	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+// isHTTPS reports whether the browser reached Hamstr over HTTPS, directly
+// or through a trusted proxy that terminates TLS.
+func (a *api) isHTTPS(r *http.Request) bool {
+	return r.TLS != nil ||
+		(a.ClientIPs.FromTrustedProxy(r) && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
 }
 
 type loginRequest struct {
@@ -106,7 +108,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := a.ClientIPs.ClientIP(r)
 	if !a.logins.allow(ip) {
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts",
 			"Too many failed sign-ins. Wait 15 minutes and try again.")
@@ -155,21 +157,13 @@ func (a *api) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: a.isHTTPS(r), SameSite: http.SameSiteStrictMode,
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]userJSON{"user": toUserJSON(currentUser(r))})
-}
-
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // loginLimiter blocks an IP after too many failed sign-ins within a window.

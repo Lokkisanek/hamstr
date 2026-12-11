@@ -108,7 +108,7 @@ type pairResponse struct {
 
 // pair exchanges a one-time pairing code for device credentials.
 func (a *api) pair(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := a.ClientIPs.ClientIP(r)
 	if !a.pairings.allow(ip) {
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts",
 			"Too many wrong pairing codes. Wait 15 minutes and try again.")
