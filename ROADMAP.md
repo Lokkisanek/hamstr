@@ -14,36 +14,51 @@ this is a community project built in spare time.
 
 ## v0.2 — Computers 💻
 - [x] Device pairing with a one-time code (QR code comes with the mobile apps)
-- [ ] Desktop agent for Windows, macOS, Linux: back up chosen folders on a schedule
-- [ ] Web UI: device dashboard, snapshot browser, restore a file or folder
+- [x] Desktop agent (command line) for Windows, macOS, Linux: back up chosen folders on a schedule
+- [ ] Agent runs in the background: launchd, systemd, Windows service; tray icon
 - [ ] Scheduled repository verification
 
-## v0.3 — Home Assistant 🏠
+## v0.3 — Files 📁
+Everything Hamstr has backed up, browsable like a cloud drive.
+- [ ] Browse every device's folders in the web UI
+- [ ] Previews: images, PDF, text, audio and video
+- [ ] Download a file, or a folder as a zip; restore to the original device
+- [ ] Search by name across all devices
+- [ ] Version history: see and get back any earlier version of a file
+
+## v0.4 — Photos 📸
+- [ ] Photo and video timeline from all devices, by date taken
+- [ ] Fast thumbnails, full-screen viewer, map, albums
+- [ ] Duplicates across devices shown once
+
+## v0.5 — Android 🤖
+- [ ] Flutter app: pairing by QR code, automatic photo & video backup
+- [ ] Backup rules: Wi-Fi only, charging only, at home only
+- [ ] Files and Photos in the app
+
+## v0.6 — iPhone 🍏
+- [ ] iOS build of the Flutter app with background photo backup
+- [ ] TestFlight beta, then App Store
+
+## v0.7 — Home Assistant 🏠
 - [ ] Home Assistant add-on (with Ingress)
 - [ ] HA integration via HACS: sensors, services, events
 - [ ] Hamstr as a backup location for Home Assistant backups
 - [ ] Notifications: backup failed / device overdue
 
-## v0.4 — Android 🤖
-- [ ] Flutter app: pairing, automatic photo & video backup
-- [ ] Backup rules: Wi-Fi only, charging only, at home only
-- [ ] Photo timeline in web UI and app
-
-## v0.5 — iPhone 🍏
-- [ ] iOS build of the Flutter app with background photo backup
-- [ ] TestFlight beta, then App Store
-
-## v0.6 — Plugins & AI 🧠
+## v0.8 — Plugins & AI 🧠
 - [ ] Plugin host, manifest, permissions, catalog
 - [ ] Plugin SDKs: Go, Python, TypeScript
-- [ ] Official AI indexer plugin: natural-language search, faces, OCR, captions
+- [ ] Official AI indexer plugin: natural-language photo search, faces, OCR, captions
 - [ ] Official plugins: S3/B2 off-site copy, ntfy and Telegram notifiers
 
-## v0.7 — Packaging 📦
+## v0.9 — Packaging 📦
 - [ ] Synology, TrueNAS and Unraid packages
 - [ ] Signed Windows installer, notarized macOS package
 
 ## Later
+- [ ] Two-way sync and uploading files from the web (a "Drive" next to backups)
+- [ ] Share links for files and albums
 - [ ] Time Machine destination for Macs
 - [ ] Full Windows system image backup and bare-metal restore
 - [ ] Full iPhone backup over the local network (server-side, `libimobiledevice`)
