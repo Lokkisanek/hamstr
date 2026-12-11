@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Devices from '../components/Devices.svelte';
   import Logo from '../components/Logo.svelte';
   import { api, ApiError, type ServerInfo, type User } from '../lib/api';
   import { formatBytes } from '../lib/format';
@@ -45,7 +46,7 @@
   </header>
 
   <main>
-    <h1>Hamstr is running. No devices are backing up yet.</h1>
+    <h1>Hamstr is running.</h1>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -82,14 +83,7 @@
     </section>
 
     <div class="lower">
-      <section class="devices sq" aria-labelledby="devices-title">
-        <h2 id="devices-title">Devices</h2>
-        <p>
-          Phones and computers will appear here once you pair them. Pairing arrives in the next
-          version of Hamstr (v0.2).
-        </p>
-        <button class="btn btn-quiet sq" disabled>Pair a device</button>
-      </section>
+      <Devices isAdmin={user.role === 'admin'} />
 
       <section class="server sq" aria-labelledby="server-title">
         <h2 id="server-title">This server</h2>
@@ -180,6 +174,8 @@
   .path {
     color: var(--dust);
     font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .figures {
@@ -222,16 +218,8 @@
 
   .lower {
     display: grid;
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: var(--space-6);
-  }
-
-  .devices p {
-    color: var(--dust);
-  }
-
-  .devices .btn {
-    justify-self: start;
   }
 
   dl {

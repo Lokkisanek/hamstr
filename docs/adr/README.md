@@ -8,6 +8,7 @@ rewritten; a new record supersedes an old one.
 |---|---|---|
 | [0001](0001-backup-engine-kopia.md) | Use Kopia as the backup engine | Accepted |
 | [0002](0002-metadata-database-sqlite.md) | SQLite for metadata, PostgreSQL as a later option | Accepted |
+| [0003](0003-one-repository-per-device-over-webdav.md) | One Kopia repository per device, reached over WebDAV | Accepted |
 
 Pending decisions:
 

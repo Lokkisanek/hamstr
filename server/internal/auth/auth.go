@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -100,4 +101,31 @@ func NewRecoveryKey() (string, error) {
 		groups = append(groups, raw[i:i+4])
 	}
 	return strings.Join(groups, "-"), nil
+}
+
+// shortCodeAlphabet has no look-alike characters (no 0/O, 1/I/L).
+const shortCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+// NewShortCode returns 8 random characters people can read and type,
+// formatted as "ABCD-2345". Used for setup and pairing codes.
+func NewShortCode() (string, error) {
+	var b strings.Builder
+	max := big.NewInt(int64(len(shortCodeAlphabet)))
+	for i := range 8 {
+		if i == 4 {
+			b.WriteByte('-')
+		}
+		n, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			return "", err
+		}
+		b.WriteByte(shortCodeAlphabet[n.Int64()])
+	}
+	return b.String(), nil
+}
+
+// NormalizeShortCode uppercases a typed code and removes spaces and dashes,
+// so "abcd 2345" and "ABCD-2345" compare equal.
+func NormalizeShortCode(s string) string {
+	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(s))
 }

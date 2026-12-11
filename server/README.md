@@ -57,6 +57,11 @@ cross-site form posts). Errors look like `{"error": {"code": "...", "message": "
 | `POST` | `/api/v1/auth/logout` | — | Ends the session. |
 | `GET` | `/api/v1/auth/me` | session | The signed-in user. |
 | `GET` | `/api/v1/server` | session | Version, instance ID and storage status for the dashboard. |
+| `GET` | `/api/v1/devices` | session | Paired devices that have not been removed. |
+| `POST` | `/api/v1/devices/pairing-codes` | admin | Creates a one-time pairing code, valid for 10 minutes. |
+| `POST` | `/api/v1/devices/pair` | pairing code | Pairs a device; creates its encrypted repository and returns its credentials once. 10 wrong codes per IP per 15 min are allowed. |
+| `DELETE` | `/api/v1/devices/{id}` | admin | Revokes a device. Its backups stay on disk. |
+| WebDAV | `/dav/devices/{id}/` | device token | The device's own Kopia repository folder (Basic auth: device ID + token). See [ADR 3](../docs/adr/0003-one-repository-per-device-over-webdav.md). |
 
 ### First-run security
 

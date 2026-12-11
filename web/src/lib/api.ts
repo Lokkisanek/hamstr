@@ -28,6 +28,20 @@ export type ServerInfo = {
   storage_error?: string;
 };
 
+export type Device = {
+  id: string;
+  name: string;
+  platform: 'windows' | 'macos' | 'linux' | 'ios' | 'android' | 'other';
+  hostname: string;
+  created_at: string;
+  last_seen_at: string | null;
+};
+
+export type PairingCode = {
+  code: string;
+  expires_at: string;
+};
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -88,4 +102,8 @@ export const api = {
   me: () => request<{ user: User }>('GET', '/auth/me'),
 
   server: () => request<ServerInfo>('GET', '/server'),
+
+  devices: () => request<{ devices: Device[] }>('GET', '/devices'),
+  createPairingCode: () => request<PairingCode>('POST', '/devices/pairing-codes', {}),
+  removeDevice: (id: string) => request<void>('DELETE', `/devices/${encodeURIComponent(id)}`),
 };
