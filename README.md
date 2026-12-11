@@ -7,7 +7,7 @@
 Self-hosted backup for your whole home — phones, computers and Home Assistant —
 with AI-powered photo search and a community plugin ecosystem.
 
-*Status: early planning — nothing is usable yet. Star the repo to follow along.*
+*Status: early development (v0.1) — not usable for real backups yet. Star the repo to follow along.*
 
 </div>
 
@@ -42,6 +42,15 @@ Hamstr brings them together:
 | Home Assistant | Full HA backups | Hamstr HA integration (backup agent) |
 
 See the [roadmap](ROADMAP.md) for what comes when.
+
+## Try the development build
+
+```bash
+docker compose -f deploy/docker/compose.yaml up -d --build
+curl http://localhost:4267/api/v1/health
+```
+
+Right now this only starts the server and reports its health — see the [roadmap](ROADMAP.md).
 
 ## Repository layout
 

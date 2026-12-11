@@ -4,10 +4,11 @@ Milestones are ordered; each one should be usable on its own. Dates are intentio
 this is a community project built in spare time.
 
 ## v0.1 — Foundation 🏗️
-- [ ] Architecture decision records: backup engine (Kopia vs restic), database, API style
-- [ ] Go server skeleton: config, logging, health endpoint, SQLite
-- [ ] Multi-arch Docker image built by GitHub Actions
-- [ ] Docker Compose quick start
+- [x] Architecture decision records: backup engine, database
+- [ ] Architecture decision record: API style
+- [x] Go server skeleton: config, logging, health endpoint, SQLite
+- [x] Multi-arch Docker image built by GitHub Actions
+- [x] Docker Compose quick start
 - [ ] First-run setup wizard: admin account, storage location, encryption recovery kit
 
 ## v0.2 — Computers 💻
