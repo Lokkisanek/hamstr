@@ -1,29 +1,36 @@
-# Hamstr — Docker Compose quick start
+# Hamstr — Docker Compose
+#
+# Works as is with `docker compose`, Portainer (Stacks → Add stack → Web editor),
+# Dockge, Coolify and similar tools.
 #
 #   docker compose up -d
 #   docker logs hamstr          # shows the one-time setup code
-#   open http://localhost:4267
+#   open http://<this-server>:4267
 #
-# To build from source instead of pulling the image, run from this folder:
-#   docker compose up -d --build
+# To build from source instead, from this folder:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 services:
   hamstr:
     image: ghcr.io/lokkisanek/hamstr:latest
-    build:
-      context: ../..
     container_name: hamstr
     restart: unless-stopped
     ports:
       - "4267:4267"
     environment:
       HAMSTR_LOG_LEVEL: info
-      HAMSTR_LOG_FORMAT: text
+      # Reverse proxies and tunnels whose X-Forwarded-For header Hamstr
+      # believes. "private" (the default) covers Cloudflare Tunnel, Traefik,
+      # Caddy or nginx running on your own network. Use "cloudflare" when
+      # Cloudflare connects straight to a forwarded port, "none" when Hamstr
+      # is reached directly. See server/README.md.
+      HAMSTR_TRUSTED_PROXIES: private
     volumes:
       # Server state: database and settings.
       - hamstr-data:/data
-      # Where backups are stored. Replace with a path on a big disk, e.g.
-      #   - /mnt/storage/hamstr:/backups
+      # Where backups are stored. To use a big disk, replace with a folder,
+      # e.g. "- /mnt/storage/hamstr:/backups", and give it to Hamstr's user
+      # first: sudo chown 65532:65532 /mnt/storage/hamstr
       - hamstr-backups:/backups
 
 volumes:

@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+
+	"github.com/Lokkisanek/hamstr/server/internal/clientip"
 )
 
 // DefaultPort spells "HAMS" on a phone keypad.
@@ -21,6 +23,11 @@ type Config struct {
 	LogLevel slog.Level
 	// LogFormat is "text" (human friendly) or "json" (for log collectors).
 	LogFormat string
+	// TrustedProxies lists reverse proxies whose X-Forwarded-For header is
+	// believed, e.g. "private", "cloudflare", "none" or CIDR ranges.
+	TrustedProxies string
+	// ClientIPs resolves client addresses using TrustedProxies.
+	ClientIPs *clientip.Resolver
 }
 
 // Load reads the configuration using getenv (usually os.Getenv).
@@ -29,7 +36,15 @@ func Load(getenv func(string) string) (Config, error) {
 		ListenAddr: valueOr(getenv("HAMSTR_LISTEN_ADDR"), ":"+DefaultPort),
 		DataDir:    valueOr(getenv("HAMSTR_DATA_DIR"), "./data"),
 		LogFormat:  strings.ToLower(valueOr(getenv("HAMSTR_LOG_FORMAT"), "text")),
+
+		TrustedProxies: valueOr(getenv("HAMSTR_TRUSTED_PROXIES"), clientip.Default),
 	}
+
+	ips, err := clientip.Parse(cfg.TrustedProxies)
+	if err != nil {
+		return Config{}, fmt.Errorf("HAMSTR_TRUSTED_PROXIES: %w", err)
+	}
+	cfg.ClientIPs = ips
 
 	if _, _, err := net.SplitHostPort(cfg.ListenAddr); err != nil {
 		return Config{}, fmt.Errorf("HAMSTR_LISTEN_ADDR %q is not a valid host:port: %w", cfg.ListenAddr, err)

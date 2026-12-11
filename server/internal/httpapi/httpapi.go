@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Lokkisanek/hamstr/server/internal/clientip"
 	"github.com/Lokkisanek/hamstr/server/internal/database"
 	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
@@ -22,6 +23,9 @@ type Deps struct {
 	InstanceID string
 	// Web serves the web UI for every path outside /api/. Optional.
 	Web http.Handler
+	// ClientIPs finds the real client address behind proxies. Optional;
+	// defaults to trusting proxies on private networks.
+	ClientIPs *clientip.Resolver
 }
 
 type api struct {
@@ -33,6 +37,9 @@ type api struct {
 
 // NewHandler returns the root HTTP handler with all routes registered.
 func NewHandler(d Deps) http.Handler {
+	if d.ClientIPs == nil {
+		d.ClientIPs, _ = clientip.Parse(clientip.Default)
+	}
 	a := &api{
 		Deps:     d,
 		logins:   newLoginLimiter(10, 15*time.Minute),
@@ -69,7 +76,7 @@ func NewHandler(d Deps) http.Handler {
 		mux.Handle("/", d.Web)
 	}
 
-	return securityHeaders(logRequests(d.Logger, mux))
+	return securityHeaders(logRequests(d.Logger, d.ClientIPs, mux))
 }
 
 // apiError is the JSON body of every error response.
@@ -132,7 +139,7 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
-func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
+func logRequests(logger *slog.Logger, ips *clientip.Resolver, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -140,6 +147,7 @@ func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 		logger.Debug("http request",
 			"method", r.Method,
 			"path", r.URL.Path,
+			"client", ips.ClientIP(r),
 			"status", rec.status,
 			"duration", time.Since(start).String(),
 		)

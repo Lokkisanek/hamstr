@@ -11,7 +11,7 @@ setup, accounts with sign-in sessions, and the embedded web UI.
 With Docker (from the repository root):
 
 ```bash
-docker compose -f deploy/docker/compose.yaml up -d --build
+docker compose -f deploy/docker/compose.yaml -f deploy/docker/compose.build.yaml up -d --build
 docker logs hamstr        # shows the one-time setup code
 open http://localhost:4267
 ```
@@ -32,6 +32,30 @@ All settings are environment variables:
 | `HAMSTR_DATA_DIR` | `./data` (`/data` in Docker) | Where the database and server state live |
 | `HAMSTR_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `HAMSTR_LOG_FORMAT` | `text` | `text` or `json` |
+| `HAMSTR_TRUSTED_PROXIES` | `private` | Proxies whose `X-Forwarded-For` is believed: `private`, `cloudflare`, `none`, IP addresses or CIDR ranges, comma-separated. See below. |
+
+### Behind a reverse proxy or tunnel
+
+Hamstr limits wrong passwords and pairing codes per client address. Behind a proxy, every
+request seems to come from the proxy, so Hamstr needs to know which proxies to believe when they
+report the real client in `X-Forwarded-For`.
+
+| Your setup | `HAMSTR_TRUSTED_PROXIES` |
+|---|---|
+| Cloudflare Tunnel, Traefik, Caddy, nginx, Nginx Proxy Manager or Coolify on your network | `private` (default) |
+| Cloudflare proxy straight to a forwarded port on your router | `cloudflare` |
+| Both of the above | `cloudflare,private` |
+| No proxy; Hamstr is reached directly, also from outside | `none` |
+| A proxy at a specific public address | that address or range, e.g. `203.0.113.10` |
+
+The header is only read when the request comes from a trusted proxy, and from the right: the
+first address that is not a trusted proxy is the client, so clients can't fake it. Hamstr marks
+its session cookie `Secure` when the request arrived over HTTPS, read from `X-Forwarded-Proto`
+under the same rule.
+
+WebDAV (used by devices for backups) needs the `PROPFIND`, `PUT`, `MKCOL`, `MOVE` and `DELETE`
+methods and request bodies up to about 50 MB to pass through the proxy. Cloudflare and the
+common proxies allow this by default.
 
 ## Commands
 

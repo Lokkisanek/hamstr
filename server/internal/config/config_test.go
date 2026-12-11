@@ -70,3 +70,21 @@ func TestLocalURL(t *testing.T) {
 		}
 	}
 }
+
+func TestTrustedProxies(t *testing.T) {
+	env := map[string]string{}
+	getenv := func(k string) string { return env[k] }
+
+	cfg, err := Load(getenv)
+	if err != nil || cfg.TrustedProxies != "private" || cfg.ClientIPs == nil {
+		t.Fatalf("default: %+v %v", cfg, err)
+	}
+	env["HAMSTR_TRUSTED_PROXIES"] = "cloudflare, 10.0.0.0/8"
+	if cfg, err = Load(getenv); err != nil || cfg.TrustedProxies != "cloudflare, 10.0.0.0/8" {
+		t.Fatalf("override: %+v %v", cfg, err)
+	}
+	env["HAMSTR_TRUSTED_PROXIES"] = "everyone"
+	if _, err := Load(getenv); err == nil {
+		t.Fatal("invalid value must be rejected")
+	}
+}
