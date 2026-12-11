@@ -4,4 +4,4 @@
 - `integration/` — custom integration (HACS): sensors, services, events and Hamstr as a
   backup location for Home Assistant backups
 
-*Planned for v0.3.*
+*Planned for v0.7.*

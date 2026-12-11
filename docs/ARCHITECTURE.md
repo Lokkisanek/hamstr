@@ -44,7 +44,7 @@ The heart of Hamstr. A single static binary, shipped as one multi-arch Docker im
   backends.
 - **Metadata DB:** SQLite by default (zero setup, fine for a household); PostgreSQL optional
   for large libraries ([ADR 2](adr/0002-metadata-database-sqlite.md)). Vector search for AI
-  **(ADR pending, v0.6)**.
+  **(ADR pending, v0.8)**.
 - **Uploads from phones:** resumable uploads using the [tus](https://tus.io) protocol, so a
   dropped Wi-Fi connection never restarts a 2 GB video.
 - **Web UI:** built static files served by the server itself.
