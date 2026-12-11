@@ -47,16 +47,18 @@ See the [roadmap](ROADMAP.md) for what comes when.
 
 ```bash
 docker compose -f deploy/docker/compose.yaml up -d --build
-curl http://localhost:4267/api/v1/health
+docker logs hamstr        # shows the one-time setup code
 ```
 
-Right now this only starts the server and reports its health — see the [roadmap](ROADMAP.md).
+Open http://localhost:4267 and follow the setup wizard. Right now you can create your account,
+choose where backups are stored and save your recovery kit; backing up devices comes next —
+see the [roadmap](ROADMAP.md).
 
 ## Repository layout
 
 ```
 server/      Hamstr server (Go): API, scheduler, storage, plugin host
-web/         Web UI (SvelteKit): dashboard, browsing, restore
+web/         Web UI (Svelte + Vite): setup, dashboard, browsing, restore
 agent/       Desktop agent (Go): Windows, macOS, Linux
 mobile/      Mobile app (Flutter): iOS + Android
 plugins/     Plugin SDK and official plugins (incl. the AI indexer)

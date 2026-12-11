@@ -1,0 +1,13 @@
+# Keep the build context small and never send local data or secrets.
+.git
+**/node_modules
+**/data
+**/*.db
+**/*.db-*
+**/.env
+server/internal/webui/dist/*
+!server/internal/webui/dist/.placeholder
+mobile
+agent
+ha
+docs

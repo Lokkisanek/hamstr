@@ -42,8 +42,8 @@ func TestOpenCreatesDatabaseAndKeepsInstanceID(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	if applied != 1 {
-		t.Errorf("applied migrations = %d, want 1", applied)
+	if applied != 2 {
+		t.Errorf("applied migrations = %d, want 2", applied)
 	}
 }
 

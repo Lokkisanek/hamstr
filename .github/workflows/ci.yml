@@ -1,4 +1,4 @@
-name: Server
+name: CI
 
 on:
   push:
@@ -6,22 +6,28 @@ on:
     tags: ["v*"]
     paths:
       - "server/**"
-      - ".github/workflows/server.yml"
+      - "web/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/ci.yml"
   pull_request:
     paths:
       - "server/**"
-      - ".github/workflows/server.yml"
+      - "web/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: server-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Lint & test
+  server:
+    name: Server lint & test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -47,9 +53,30 @@ jobs:
       - name: Test
         run: go test -race ./...
 
+  web:
+    name: Web check & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npm run check
+      - name: Build
+        run: npm run build
+
   image:
     name: Docker image
-    needs: test
+    needs: [server, web]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,7 +108,7 @@ jobs:
       - name: Build (and push on main / tags)
         uses: docker/build-push-action@v7
         with:
-          context: server
+          context: .
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}

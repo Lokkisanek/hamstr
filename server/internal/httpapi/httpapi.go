@@ -1,72 +1,110 @@
-// Package httpapi exposes the Hamstr REST API.
+// Package httpapi exposes the Hamstr REST API and serves the web UI.
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 
-	"github.com/Lokkisanek/hamstr/server/internal/version"
+	"github.com/Lokkisanek/hamstr/server/internal/database"
+	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
-
-// Pinger reports whether a dependency (such as the database) is reachable.
-type Pinger interface {
-	PingContext(ctx context.Context) error
-}
 
 // Deps are the services the API handlers need.
 type Deps struct {
 	Logger     *slog.Logger
-	DB         Pinger
+	DB         *database.DB
+	Setup      *setup.Guard
 	InstanceID string
+	// Web serves the web UI for every path outside /api/. Optional.
+	Web http.Handler
+}
+
+type api struct {
+	Deps
+	logins *loginLimiter
 }
 
 // NewHandler returns the root HTTP handler with all routes registered.
 func NewHandler(d Deps) http.Handler {
+	a := &api{Deps: d, logins: newLoginLimiter(10, 15*time.Minute)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/health", d.health)
-	return logRequests(d.Logger, mux)
-}
 
-type healthResponse struct {
-	Status     string            `json:"status"`
-	Version    string            `json:"version"`
-	Commit     string            `json:"commit"`
-	InstanceID string            `json:"instance_id"`
-	Checks     map[string]string `json:"checks"`
-}
+	mux.HandleFunc("GET /api/v1/health", a.health)
 
-// health reports whether the server and its dependencies work.
-// It returns 503 when any check fails, so Docker and orchestrators can react.
-func (d Deps) health(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-	defer cancel()
+	mux.HandleFunc("GET /api/v1/setup/status", a.setupStatus)
+	mux.HandleFunc("POST /api/v1/setup/verify-code", a.requireSetupPending(a.setupVerifyCode))
+	mux.HandleFunc("POST /api/v1/setup/check-storage", a.requireSetupPending(a.setupCheckStorage))
+	mux.HandleFunc("POST /api/v1/setup", a.requireSetupPending(a.setupComplete))
 
-	resp := healthResponse{
-		Status:     "ok",
-		Version:    version.Version,
-		Commit:     version.Commit,
-		InstanceID: d.InstanceID,
-		Checks:     map[string]string{"database": "ok"},
-	}
-	code := http.StatusOK
+	mux.HandleFunc("POST /api/v1/auth/login", a.login)
+	mux.HandleFunc("POST /api/v1/auth/logout", a.logout)
+	mux.HandleFunc("GET /api/v1/auth/me", a.requireUser(a.me))
 
-	if err := d.DB.PingContext(ctx); err != nil {
-		d.Logger.Error("health check: database unreachable", "err", err)
-		resp.Status = "degraded"
-		resp.Checks["database"] = "unreachable"
-		code = http.StatusServiceUnavailable
+	mux.HandleFunc("GET /api/v1/server", a.requireUser(a.serverInfo))
+
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "This API endpoint does not exist.")
+	})
+	if d.Web != nil {
+		mux.Handle("/", d.Web)
 	}
 
-	writeJSON(w, code, resp)
+	return securityHeaders(logRequests(d.Logger, mux))
+}
+
+// apiError is the JSON body of every error response.
+type apiError struct {
+	Error struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	var body apiError
+	body.Error.Code = code
+	body.Error.Message = message
+	writeJSON(w, status, body)
+}
+
+// decodeJSON reads a JSON request body into v. Requiring the JSON content
+// type also protects against cross-site form posts (CSRF): browsers cannot
+// send application/json to another origin without a CORS preflight.
+func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mediaType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Send the request body as application/json.")
+		return false
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid_json", "The request body is not valid JSON: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 type statusRecorder struct {

@@ -9,7 +9,8 @@ this is a community project built in spare time.
 - [x] Go server skeleton: config, logging, health endpoint, SQLite
 - [x] Multi-arch Docker image built by GitHub Actions
 - [x] Docker Compose quick start
-- [ ] First-run setup wizard: admin account, storage location, encryption recovery kit
+- [x] First-run setup wizard: admin account, storage location, encryption recovery kit
+- [x] Sign-in with sessions and a first dashboard
 
 ## v0.2 — Computers 💻
 - [ ] Device pairing with QR code / one-time code

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,7 +22,9 @@ import (
 	"github.com/Lokkisanek/hamstr/server/internal/config"
 	"github.com/Lokkisanek/hamstr/server/internal/database"
 	"github.com/Lokkisanek/hamstr/server/internal/httpapi"
+	"github.com/Lokkisanek/hamstr/server/internal/setup"
 	"github.com/Lokkisanek/hamstr/server/internal/version"
+	"github.com/Lokkisanek/hamstr/server/internal/webui"
 )
 
 func main() {
@@ -70,9 +73,29 @@ func serve() error {
 		return fmt.Errorf("read instance id: %w", err)
 	}
 
+	guard, err := setup.NewGuard()
+	if err != nil {
+		return fmt.Errorf("create setup code: %w", err)
+	}
+	if done, err := db.SetupComplete(ctx); err != nil {
+		return fmt.Errorf("read setup status: %w", err)
+	} else if !done {
+		printSetupBanner(cfg, guard.Code())
+	}
+
+	if err := db.DeleteExpiredSessions(ctx); err != nil {
+		logger.Warn("could not clean up expired sessions", "err", err)
+	}
+
 	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.NewHandler(httpapi.Deps{Logger: logger, DB: db, InstanceID: instanceID}),
+		Addr: cfg.ListenAddr,
+		Handler: httpapi.NewHandler(httpapi.Deps{
+			Logger:     logger,
+			DB:         db,
+			Setup:      guard,
+			InstanceID: instanceID,
+			Web:        webui.Handler(),
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -118,6 +141,23 @@ func healthcheck() error {
 		return fmt.Errorf("unhealthy: HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// printSetupBanner shows the one-time setup code. It goes straight to stdout
+// (not through the logger) so it stands out in "docker logs".
+func printSetupBanner(cfg config.Config, code string) {
+	_, port, _ := net.SplitHostPort(cfg.ListenAddr)
+	fmt.Printf(`
+  ┌──────────────────────────────────────────────┐
+  │  🐹 Hamstr is ready to be set up             │
+  │                                              │
+  │  Open   http://<this-server>:%-5s           │
+  │  Code   %s                            │
+  │                                              │
+  │  The code changes every time Hamstr starts.  │
+  └──────────────────────────────────────────────┘
+
+`, port, code)
 }
 
 func newLogger(cfg config.Config) *slog.Logger {
