@@ -30,6 +30,7 @@ type Config struct {
 	DeviceID           string    `json:"device_id"`
 	DeviceName         string    `json:"device_name"`
 	Hostname           string    `json:"hostname"`
+	Username           string    `json:"username,omitempty"`
 	Token              string    `json:"token"`
 	RepositoryPassword string    `json:"repository_password"`
 	RepositoryPath     string    `json:"repository_path"`

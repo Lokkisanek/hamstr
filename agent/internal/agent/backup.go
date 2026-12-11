@@ -175,7 +175,11 @@ func (c *Config) source(path string) snapshot.SourceInfo {
 	if host == "" {
 		host = c.DeviceID
 	}
-	return snapshot.SourceInfo{Host: host, UserName: currentUser(), Path: path}
+	user := c.Username
+	if user == "" {
+		user = currentUser()
+	}
+	return snapshot.SourceInfo{Host: host, UserName: user, Path: path}
 }
 
 // Backup backs up every configured folder, then runs repository maintenance
@@ -241,6 +245,9 @@ func backupFolder(ctx context.Context, r repo.Repository, si snapshot.SourceInfo
 			res.Files, res.Bytes = totals(man)
 			res.Unchanged = int64(man.Stats.CachedFiles)
 			res.FileErrors = int64(man.Stats.ErrorCount)
+			if m := man.RootEntry; m != nil && m.DirSummary != nil && int64(m.DirSummary.FatalErrorCount) > res.FileErrors {
+				res.FileErrors = int64(m.DirSummary.FatalErrorCount)
+			}
 			if man.IncompleteReason != "" {
 				return fmt.Errorf("backup incomplete: %s", man.IncompleteReason)
 			}

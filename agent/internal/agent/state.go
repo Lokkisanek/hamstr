@@ -75,6 +75,9 @@ func (s *State) NextRun(interval time.Duration) time.Time {
 	return next
 }
 
+// CurrentUser is the user name recorded with backups.
+func CurrentUser() string { return currentUser() }
+
 func currentUser() string {
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		return u.Username
