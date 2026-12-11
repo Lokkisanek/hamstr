@@ -18,7 +18,7 @@ vendor/
 node_modules/
 .svelte-kit/
 build/
-dist/
+web/dist/
 
 # Flutter
 .dart_tool/
@@ -34,3 +34,7 @@ __pycache__/
 /data/
 .env
 *.local
+
+# Built web UI embedded into the server
+server/internal/webui/dist/*
+!server/internal/webui/dist/.placeholder

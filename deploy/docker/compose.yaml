@@ -1,7 +1,8 @@
 # Hamstr — Docker Compose quick start
 #
 #   docker compose up -d
-#   open http://localhost:4267/api/v1/health
+#   docker logs hamstr          # shows the one-time setup code
+#   open http://localhost:4267
 #
 # To build from source instead of pulling the image, run from this folder:
 #   docker compose up -d --build
@@ -10,7 +11,7 @@ services:
   hamstr:
     image: ghcr.io/lokkisanek/hamstr:latest
     build:
-      context: ../../server
+      context: ../..
     container_name: hamstr
     restart: unless-stopped
     ports:
@@ -19,7 +20,12 @@ services:
       HAMSTR_LOG_LEVEL: info
       HAMSTR_LOG_FORMAT: text
     volumes:
+      # Server state: database and settings.
       - hamstr-data:/data
+      # Where backups are stored. Replace with a path on a big disk, e.g.
+      #   - /mnt/storage/hamstr:/backups
+      - hamstr-backups:/backups
 
 volumes:
   hamstr-data:
+  hamstr-backups:

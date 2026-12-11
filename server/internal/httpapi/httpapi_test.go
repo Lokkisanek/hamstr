@@ -1,69 +1,268 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/Lokkisanek/hamstr/server/internal/database"
+	"github.com/Lokkisanek/hamstr/server/internal/setup"
 )
 
-type fakeDB struct{ err error }
+type testServer struct {
+	*httptest.Server
+	db     *database.DB
+	guard  *setup.Guard
+	client *http.Client
+	t      *testing.T
+}
 
-func (f fakeDB) PingContext(context.Context) error { return f.err }
-
-func newTestHandler(db Pinger) http.Handler {
-	return NewHandler(Deps{
+func newTestServer(t *testing.T) *testServer {
+	t.Helper()
+	db, err := database.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard, err := setup.NewGuard()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(NewHandler(Deps{
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:         db,
+		Setup:      guard,
 		InstanceID: "test-instance",
-	})
+		Web: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("web ui"))
+		}),
+	}))
+	t.Cleanup(func() { srv.Close(); db.Close() })
+
+	jar, _ := cookiejar.New(nil)
+	return &testServer{Server: srv, db: db, guard: guard, client: &http.Client{Jar: jar}, t: t}
 }
 
-func getHealth(t *testing.T, h http.Handler) (*httptest.ResponseRecorder, healthResponse) {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/health", nil))
-
-	var body healthResponse
-	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
-		t.Fatalf("decode body: %v", err)
+// do sends a request; body (if not nil) is encoded as JSON.
+func (s *testServer) do(method, path string, body any) (*http.Response, map[string]any) {
+	s.t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
 	}
-	return rec, body
+	req, _ := http.NewRequest(method, s.URL+path, rd)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	raw, _ := io.ReadAll(resp.Body)
+	_ = json.Unmarshal(raw, &out)
+	return resp, out
 }
 
-func TestHealthOK(t *testing.T) {
-	rec, body := getHealth(t, newTestHandler(fakeDB{}))
+func errCode(body map[string]any) string {
+	e, _ := body["error"].(map[string]any)
+	c, _ := e["code"].(string)
+	return c
+}
 
-	if rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want 200", rec.Code)
-	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
-		t.Errorf("Content-Type = %q", ct)
-	}
-	if body.Status != "ok" || body.Checks["database"] != "ok" || body.InstanceID != "test-instance" {
-		t.Errorf("unexpected body: %+v", body)
+func (s *testServer) setupBody(path string) map[string]any {
+	return map[string]any{
+		"code": s.guard.Code(),
+		"admin": map[string]any{
+			"username":     "ada",
+			"display_name": "Ada",
+			"password":     "correct horse battery",
+		},
+		"storage_path": path,
 	}
 }
 
-func TestHealthDatabaseDown(t *testing.T) {
-	rec, body := getHealth(t, newTestHandler(fakeDB{err: errors.New("disk on fire")}))
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want 503", rec.Code)
+func TestHealth(t *testing.T) {
+	s := newTestServer(t)
+	resp, body := s.do("GET", "/api/v1/health", nil)
+	if resp.StatusCode != 200 || body["status"] != "ok" || body["instance_id"] != "test-instance" {
+		t.Fatalf("got %d %v", resp.StatusCode, body)
 	}
-	if body.Status != "degraded" || body.Checks["database"] != "unreachable" {
-		t.Errorf("unexpected body: %+v", body)
+
+	s.db.Close()
+	resp, body = s.do("GET", "/api/v1/health", nil)
+	if resp.StatusCode != 503 || body["status"] != "degraded" {
+		t.Fatalf("with closed DB got %d %v", resp.StatusCode, body)
 	}
 }
 
-func TestHealthRejectsOtherMethods(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newTestHandler(fakeDB{}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/health", nil))
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("status = %d, want 405", rec.Code)
+func TestFullSetupAndSignInFlow(t *testing.T) {
+	s := newTestServer(t)
+	storagePath := filepath.Join(t.TempDir(), "backups")
+
+	_, body := s.do("GET", "/api/v1/setup/status", nil)
+	if body["complete"] != false {
+		t.Fatalf("fresh server should need setup: %v", body)
+	}
+
+	// Signing in before setup is refused.
+	resp, body := s.do("POST", "/api/v1/auth/login", map[string]any{"username": "ada", "password": "x"})
+	if resp.StatusCode != 409 || errCode(body) != "setup_required" {
+		t.Fatalf("login before setup: %d %v", resp.StatusCode, body)
+	}
+
+	resp, _ = s.do("POST", "/api/v1/setup/verify-code", map[string]any{"code": strings.ToLower(s.guard.Code())})
+	if resp.StatusCode != 204 {
+		t.Fatalf("verify-code: %d", resp.StatusCode)
+	}
+
+	resp, body = s.do("POST", "/api/v1/setup/check-storage", map[string]any{"code": s.guard.Code(), "path": storagePath})
+	if resp.StatusCode != 200 || body["path"] != storagePath {
+		t.Fatalf("check-storage: %d %v", resp.StatusCode, body)
+	}
+
+	resp, body = s.do("POST", "/api/v1/setup", s.setupBody(storagePath))
+	if resp.StatusCode != 201 {
+		t.Fatalf("setup: %d %v", resp.StatusCode, body)
+	}
+	key, _ := body["recovery_key"].(string)
+	if len(key) != 39 { // 8 groups of 4 + 7 dashes
+		t.Errorf("recovery key %q has unexpected length", key)
+	}
+
+	// Setup signed us in.
+	resp, body = s.do("GET", "/api/v1/auth/me", nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("me after setup: %d %v", resp.StatusCode, body)
+	}
+
+	resp, body = s.do("GET", "/api/v1/server", nil)
+	if resp.StatusCode != 200 || body["instance_id"] != "test-instance" {
+		t.Fatalf("server info: %d %v", resp.StatusCode, body)
+	}
+
+	// Setup cannot run twice.
+	resp, body = s.do("POST", "/api/v1/setup", s.setupBody(storagePath))
+	if resp.StatusCode != 409 || errCode(body) != "setup_complete" {
+		t.Fatalf("second setup: %d %v", resp.StatusCode, body)
+	}
+
+	// Sign out, then protected endpoints refuse.
+	resp, _ = s.do("POST", "/api/v1/auth/logout", nil)
+	if resp.StatusCode != 204 {
+		t.Fatalf("logout: %d", resp.StatusCode)
+	}
+	resp, _ = s.do("GET", "/api/v1/auth/me", nil)
+	if resp.StatusCode != 401 {
+		t.Fatalf("me after logout: %d", resp.StatusCode)
+	}
+
+	// Wrong password, then right password (username is case-insensitive).
+	resp, body = s.do("POST", "/api/v1/auth/login", map[string]any{"username": "ada", "password": "wrong password"})
+	if resp.StatusCode != 401 || errCode(body) != "invalid_credentials" {
+		t.Fatalf("wrong password: %d %v", resp.StatusCode, body)
+	}
+	resp, body = s.do("POST", "/api/v1/auth/login", map[string]any{"username": "ADA", "password": "correct horse battery"})
+	if resp.StatusCode != 200 {
+		t.Fatalf("login: %d %v", resp.StatusCode, body)
+	}
+	resp, _ = s.do("GET", "/api/v1/auth/me", nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("me after login: %d", resp.StatusCode)
+	}
+}
+
+func TestSetupRejectsBadInput(t *testing.T) {
+	s := newTestServer(t)
+	good := filepath.Join(t.TempDir(), "b")
+
+	cases := []struct {
+		name   string
+		mutate func(map[string]any)
+		status int
+		code   string
+	}{
+		{"wrong code", func(b map[string]any) { b["code"] = "AAAA-AAAA" }, 401, "invalid_setup_code"},
+		{"short password", func(b map[string]any) { b["admin"].(map[string]any)["password"] = "short" }, 422, "weak_password"},
+		{"bad username", func(b map[string]any) { b["admin"].(map[string]any)["username"] = "a b" }, 422, "invalid_username"},
+		{"relative path", func(b map[string]any) { b["storage_path"] = "backups" }, 422, "storage_unusable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			body := s.setupBody(good)
+			tc.mutate(body)
+			resp, out := s.do("POST", "/api/v1/setup", body)
+			if resp.StatusCode != tc.status || errCode(out) != tc.code {
+				t.Fatalf("got %d %v, want %d %s", resp.StatusCode, out, tc.status, tc.code)
+			}
+		})
+	}
+}
+
+func TestPostsRequireJSON(t *testing.T) {
+	s := newTestServer(t)
+	resp, err := s.client.Post(s.URL+"/api/v1/setup/verify-code", "application/x-www-form-urlencoded",
+		strings.NewReader("code=x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("form post: %d, want 415", resp.StatusCode)
+	}
+}
+
+func TestProtectedEndpointsNeedSession(t *testing.T) {
+	s := newTestServer(t)
+	for _, p := range []string{"/api/v1/auth/me", "/api/v1/server"} {
+		resp, body := s.do("GET", p, nil)
+		if resp.StatusCode != 401 || errCode(body) != "not_signed_in" {
+			t.Errorf("%s: %d %v", p, resp.StatusCode, body)
+		}
+	}
+}
+
+func TestRoutingAPIAndWeb(t *testing.T) {
+	s := newTestServer(t)
+	resp, body := s.do("GET", "/api/v1/nope", nil)
+	if resp.StatusCode != 404 || errCode(body) != "not_found" {
+		t.Errorf("unknown API path: %d %v", resp.StatusCode, body)
+	}
+	resp, _ = s.do("GET", "/some/page", nil)
+	if resp.StatusCode != 200 {
+		t.Errorf("web path: %d", resp.StatusCode)
+	}
+	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("security headers missing")
+	}
+}
+
+func TestLoginLimiter(t *testing.T) {
+	l := newLoginLimiter(3, time.Hour)
+	for range 3 {
+		if !l.allow("1.2.3.4") {
+			t.Fatal("blocked too early")
+		}
+		l.fail("1.2.3.4")
+	}
+	if l.allow("1.2.3.4") {
+		t.Error("should be blocked after 3 failures")
+	}
+	if !l.allow("5.6.7.8") {
+		t.Error("other IPs must not be affected")
+	}
+	l.reset("1.2.3.4")
+	if !l.allow("1.2.3.4") {
+		t.Error("reset should unblock")
 	}
 }

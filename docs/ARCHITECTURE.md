@@ -50,10 +50,11 @@ The heart of Hamstr. A single static binary, shipped as one multi-arch Docker im
 - **Web UI:** built static files served by the server itself.
 - **Plugin host:** discovers, configures and supervises plugins; routes events to them.
 
-### Web UI — `web/` (SvelteKit)
+### Web UI — `web/` (Svelte + Vite)
 
 Dashboard of all devices and their backup health, photo timeline and AI search, file browser
-across snapshots, restore wizard, settings, plugin manager.
+across snapshots, restore wizard, settings, plugin manager. Compiled into the server binary,
+so the server serves the UI itself.
 
 ### Desktop agent — `agent/` (Go)
 
@@ -104,6 +105,10 @@ See [PLUGINS.md](PLUGINS.md). The AI photo indexer is itself an official plugin.
 
 ## Security
 
+- First-run protection: setup requires a one-time code printed to the server log, so nobody
+  else on the network can claim a fresh server.
+- Passwords hashed with Argon2id; sessions are random tokens stored only as SHA-256 hashes,
+  in `HttpOnly`, `SameSite=Strict` cookies.
 - TLS everywhere (built-in self-signed certificate or bring your own / reverse proxy).
 - Repository encryption at rest (handled by the backup engine); the encryption password is
   never stored in plain text and **must be backed up by the user** — the setup wizard forces

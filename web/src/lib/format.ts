@@ -1,0 +1,29 @@
+const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+
+/** Formats a byte count for people, e.g. 1.8 TB (decimal units, like disk vendors). */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const i = Math.min(Math.floor(Math.log10(bytes) / 3), units.length - 1);
+  const value = bytes / 1000 ** i;
+  return `${value >= 100 || i === 0 ? Math.round(value) : value.toFixed(1)} ${units[i]}`;
+}
+
+/**
+ * SVG path for a superellipse ("squircle") centred on cx, cy.
+ * n = 2 is an ellipse; n = 4 to 5 gives the soft-square squircle look.
+ */
+export function squirclePath(cx: number, cy: number, w: number, h: number, n = 4.5): string {
+  const a = w / 2;
+  const b = h / 2;
+  const steps = 72;
+  const pts: string[] = [];
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const c = Math.cos(t);
+    const s = Math.sin(t);
+    const x = cx + a * Math.sign(c) * Math.abs(c) ** (2 / n);
+    const y = cy + b * Math.sign(s) * Math.abs(s) ** (2 / n);
+    pts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
